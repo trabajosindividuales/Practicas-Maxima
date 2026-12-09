@@ -1,0 +1,923 @@
+/* [wxMaxima batch file version 1] [ DO NOT EDIT BY HAND! ]*/
+/* [ Created for wxMaxima ] */
+
+/* [wxMaxima: title start ]
+PRÁCTICA DE CÁLCULO DIFERENCIAL
+Fórmula de Taylor, extremos relativos y extremos condicionados
+   [wxMaxima: title end   ] */
+
+/* [wxMaxima: comment start ]
+Funciones de dos y tres variables. wxMaxima.
+
+Objetivos: calcular polinomios de Taylor de grado total 2 y 3; aproximar funciones cerca de un punto; localizar y clasificar puntos críticos; aplicar los multiplicadores de Lagrange con una o dos restricciones de igualdad.
+
+Instrucciones: ejecuta cada celda de cálculo con Mayús + Intro, en el orden indicado. Interpreta los resultados y comprueba los valores que se proporcionan en el texto. En Maxima, «;» muestra el resultado y «$» lo oculta. Se recomienda trabajar primero con números exactos y utilizar float al final de las aproximaciones.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+0. Preparación de la sesión
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+kill(all) limpia las definiciones anteriores. load("linearalgebra") carga, entre otras funciones, hessian(f,[x,y,...]).
+Definimos forma_cuad(M,V) para calcular V^T M V, usando la lista V de coordenadas. Se utilizará en las fórmulas de Taylor y en la clasificación de extremos. Los bucles recorren las filas y columnas de la matriz; ratsimp simplifica el resultado.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+kill(all)$
+load("linearalgebra")$
+forma_cuad(M,V):=block([acum:0,i,j],
+    for i:1 thru length(V) do
+        for j:1 thru length(V) do
+            acum:acum+V[i]*M[i,j]*V[j],
+    ratsimp(acum))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: section start ]
+1. Fórmula de Taylor para funciones de dos variables
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f de clase C^3 en un entorno de P=(a,b). Escribimos h=x-a, k=y-b.
+
+T_2(P;h,k)=f(P)+f_x(P)h+f_y(P)k
+            + (f_xx(P)h^2+2 f_xy(P)hk+f_yy(P)k^2)/2.
+
+En notación matricial, T_2=f(P)+grad f(P)·d+(1/2)d^T H_f(P)d, donde d=(h,k). El resto es O(||d||^3) si las derivadas de orden 3 son continuas cerca de P. El término cúbico es (f_xxx(P)h^3+3 f_xxy(P)h^2 k+3 f_xyy(P)h k^2+f_yyy(P)k^3)/6. Se suma este término a T_2 para obtener T_3. Si f es C^4, el resto de T_3 es O(||d||^4).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 1. Taylor de grado 2 y 3 en el origen
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y)=exp(x) cos(y). Calcula el gradiente, la matriz hessiana y los polinomios de Taylor de grados 2 y 3 en P=(0,0). Aproxima f(1/10,1/5) y compara con su valor exacto.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: comment start ]
+diff calcula derivadas parciales. hessian devuelve la matriz de segundas derivadas. subst evalúa una expresión, lista o matriz sustituyendo las variables por las coordenadas del punto.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:exp(x)*cos(y)$
+p0:[x=0,y=0]$
+f0:subst(p0,f);
+grad:[diff(f,x),diff(f,y)];
+g0:subst(p0,grad);
+H:hessian(f,[x,y]);
+H0:subst(p0,H);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Construimos T_2 con el gradiente y la Hessiana. Como el punto es el origen, el desplazamiento es (x,y). expand desarrolla los productos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+T2_manual:expand(f0+g0[1]*x+g0[2]*y
+                 +forma_cuad(H0,[x,y])/2);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+taylor(f,[x,y],0,n) desarrolla la función alrededor de (0,0) hasta grado total n. taytorat convierte la serie de Taylor en una expresión ordinaria. La diferencia entre los dos métodos de cálculo de T_2 debe ser cero.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+T2:expand(taytorat(taylor(f,[x,y],0,2)));
+T3:expand(taytorat(taylor(f,[x,y],0,3)));
+expand(T2-T2_manual);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultados de control:
+T_2=1+x+(x^2-y^2)/2.
+T_3=T_2+x^3/6-xy^2/2.
+
+Para comparar las aproximaciones, evalúa primero en el punto Q y utiliza float para obtener números decimales. abs proporciona el error absoluto.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+Q:[x=1/10,y=1/5]$
+valor:float(subst(Q,f));
+aprox2:float(subst(Q,T2));
+aprox3:float(subst(Q,T3));
+error2:abs(valor-aprox2);
+error3:abs(valor-aprox3);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Comprueba si el error se reduce al utilizar el polinomio de grado 3. Repite el cálculo con Q=(1/20,1/10) y explica por qué las aproximaciones mejoran al acercarnos al origen.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+2. Fórmula de Taylor para funciones de tres variables
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+En tres variables se utiliza la misma expresión matricial, con d=(h,k,l) y una Hessiana de orden 3. Para obtener términos de orden superior, puede introducirse el parámetro t:
+
+F(t)=f(a+t h,b+t k,c+t l).
+
+La fórmula general es T_n(P;d)=sum_{j=0}^n F^(j)(0)/j!. El polinomio de Taylor de F(t) en t=0, evaluado en t=1, contiene los términos de grado total no superior a n en (h,k,l). Es una manera sistemática de aplicar Taylor a funciones de varias variables.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 2. Taylor en un punto distinto del origen
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y,z)=exp(x+y+z)+xy+z^2. Calcula los polinomios de Taylor de grados 2 y 3 alrededor de P=(1,-1,0), usando los incrementos hx=x-1, hy=y+1 y hz=z. Aproxima f(11/10,-9/10,1/20).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:exp(x+y+z)+x*y+z^2$
+p0:[x=1,y=-1,z=0]$
+f0:subst(p0,f);
+grad:[diff(f,x),diff(f,y),diff(f,z)];
+g0:subst(p0,grad);
+H:hessian(f,[x,y,z]);
+H0:subst(p0,H);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Calcula el término lineal a partir del gradiente en P y el cuadrático a partir de la matriz hessiana evaluada en P. hx, hy, hz son variables independientes que representan los incrementos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+T2_manual:expand(f0+g0[1]*hx+g0[2]*hy+g0[3]*hz
+                  +forma_cuad(H0,[hx,hy,hz])/2);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Introduce t multiplicando simultáneamente los tres incrementos. Desarrolla en t=0 y sustituye t=1 una vez obtenido el polinomio. De esta forma se controla el grado total.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+F_t:subst([x=1+t*hx,y=-1+t*hy,z=t*hz],f);
+T2:expand(subst(t=1,taytorat(taylor(F_t,t,0,2))));
+T3:expand(subst(t=1,taytorat(taylor(F_t,t,0,3))));
+expand(T2-T2_manual);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultado de control, donde s=hx+hy+hz:
+T_2=2 hy+hz+s^2/2+hx hy+hz^2.
+T_3=T_2+s^3/6.
+
+Verifica también el resultado de grado 3 mediante el comando multivariable taylor, aplicado a la función en incrementos alrededor del origen.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+F_inc:subst([x=1+hx,y=-1+hy,z=hz],f)$
+T3_alt:expand(taytorat(taylor(F_inc,[hx,hy,hz],0,3)));
+expand(T3-T3_alt);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+En Q=(11/10,-9/10,1/20), el desplazamiento respecto de P es (1/10,1/10,1/20). Recuerda que T_2 y T_3 están expresados en incrementos, no en las coordenadas originales.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+Q:[x=11/10,y=-9/10,z=1/20]$
+dQ:[hx=1/10,hy=1/10,hz=1/20]$
+valor:float(subst(Q,f));
+aprox2:float(subst(dQ,T2));
+aprox3:float(subst(dQ,T3));
+abs(valor-aprox2);
+abs(valor-aprox3);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: section start ]
+3. Extremos relativos de funciones de dos variables
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+Si f es diferenciable en un abierto, todo extremo relativo interior es un punto crítico: grad f=0. Si f es C^2, se puede estudiar la Hessiana H en cada punto crítico.
+
+En dos variables, D=f_xx f_yy-f_xy^2=det(H).
+  D>0 y f_xx>0: mínimo relativo estricto.
+  D>0 y f_xx<0: máximo relativo estricto.
+  D<0: punto de silla.
+  D=0: el criterio no decide.
+
+Esta clasificación se deduce del término cuadrático de Taylor.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 3. Mínimo, máximo y puntos de silla
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y)=2x^3+6xy^2-6x. Obtén todos sus puntos críticos, clasifícalos y calcula los valores correspondientes de la función.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: comment start ]
+El gradiente contiene las derivadas parciales. solve resuelve el sistema de ecuaciones grad f=0 para las incógnitas x,y. La Hessiana se calcula mediante hessian.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:2*x^3+6*x*y^2-6*x$
+grad:[diff(f,x),diff(f,y)];
+crit:solve([grad[1]=0,grad[2]=0],[x,y]);
+H:hessian(f,[x,y]);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+El sistema equivale a x^2+y^2=1 y xy=0; por tanto, se obtienen exactamente cuatro puntos reales. Las siguientes celdas evalúan H, su determinante y f en cada uno. Se indica explícitamente la lista de puntos para poder comprobar también el resultado de solve.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+puntos:[[x=1,y=0],[x=-1,y=0],
+        [x=0,y=1],[x=0,y=-1]]$
+for s in puntos do block([Hp,delta,valor],
+    Hp:subst(s,H),
+    delta:determinant(Hp),
+    valor:subst(s,f),
+    print("Punto:",s,"H:",Hp,"D:",delta,
+          "f(P):",valor),
+    if delta<0 then print("Punto de silla")
+    elseif delta>0 and Hp[1,1]>0 then print("Minimo relativo estricto")
+    elseif delta>0 and Hp[1,1]<0 then print("Maximo relativo estricto")
+    else print("Criterio no concluyente"))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultados de control: mínimo relativo en (1,0), con f=-4; máximo relativo en (-1,0), con f=4; puntos de silla en (0,1) y (0,-1), con f=0. No son extremos absolutos en R^2, pues la función no está acotada superior ni inferiormente.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 4. Caso degenerado: el determinante de la Hessiana es cero
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Estudia el origen para f_1=x^4+y^2 y f_2=x^4-y^4. Verifica que el gradiente se anula y que ambas Hessianas son singulares en el origen. Después estudia el signo de las funciones.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f1:x^4+y^2$
+f2:x^4-y^4$
+p0:[x=0,y=0]$
+subst(p0,[diff(f1,x),diff(f1,y)]);
+subst(p0,[diff(f2,x),diff(f2,y)]);
+H1:subst(p0,hessian(f1,[x,y]));
+H2:subst(p0,hessian(f2,[x,y]));
+[determinant(H1),determinant(H2)];
+[subst(y=0,f2),subst(x=0,f2)];
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+f_1 es positiva para todo punto distinto del origen, por lo que existe un mínimo estricto. f_2 cambia de signo: sobre y=0 es x^4 y sobre x=0 es -y^4; por tanto, el origen es un punto de silla. Cuando la Hessiana es singular y el criterio no decide, se necesita información de orden superior o un análisis directo del signo.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+4. Extremos relativos de funciones de tres variables
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+Sea H la Hessiana evaluada en un punto crítico. Si es definida positiva, el punto es un mínimo estricto; si es definida negativa, un máximo estricto; si es indefinida, un punto de silla. Si es semidefinida pero no definida, el criterio de segundo orden por sí solo no decide.
+
+Criterio de Sylvester: sean D1, D2 y D3 los determinantes de las submatrices principales superiores izquierdas de orden 1, 2 y 3. H es definida positiva si D1,D2,D3>0, y definida negativa si D1<0,D2>0,D3<0. Si no se cumple ninguno de estos criterios, no debe concluirse automáticamente que la Hessiana es indefinida: por ejemplo, puede ser semidefinida. También pueden estudiarse los signos de sus autovalores.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 5. Clasificación mediante menores principales y autovalores
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y,z)=x^2+2y^2+3z^2+2xy-2x-2z. Localiza el punto crítico y clasifícalo. Comprueba el resultado mediante la forma cuadrática y los autovalores de la Hessiana.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x^2+2*y^2+3*z^2+2*x*y-2*x-2*z$
+grad:[diff(f,x),diff(f,y),diff(f,z)];
+crit:solve([grad[1]=0,grad[2]=0,grad[3]=0],[x,y,z]);
+P:[x=2,y=-1,z=1/3]$
+subst(P,grad);
+H:hessian(f,[x,y,z]);
+Hp:subst(P,H);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+determinant calcula el determinante de una matriz. matrix construye la submatriz principal de orden 2. eigenvalues devuelve una lista con los autovalores y otra con sus multiplicidades. float da aproximaciones decimales, cuando se desea comprobar su signo.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+D1:Hp[1,1];
+D2:determinant(matrix([Hp[1,1],Hp[1,2]],
+                      [Hp[2,1],Hp[2,2]]));
+D3:determinant(Hp);
+[D1,D2,D3];
+eigenvalues(Hp);
+float(eigenvalues(Hp));
+subst(P,f);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Los tres menores son 2,4,24 y, por tanto, la Hessiana es definida positiva. El punto P=(2,-1,1/3) es un mínimo relativo estricto, con valor -7/3. En este ejemplo también es un mínimo absoluto, porque la función es una cuadrática con Hessiana constante definida positiva. Compruébalo desarrollando f(P+d)-f(P).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+dif:expand(subst([x=2+hx,y=-1+hy,z=1/3+hz],f)-subst(P,f));
+expand(dif-(hx+hy)^2-hy^2-3*hz^2);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+La última expresión es cero; la diferencia es una suma de cuadrados positiva si d no es el vector nulo. Como contraste, estudia f=x^2+2xy+2y^2-z^2 en el origen, utilizando los autovalores y dos direcciones de signos contrarios.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f_silla:x^2+2*x*y+2*y^2-z^2$
+Hs:hessian(f_silla,[x,y,z]);
+eigenvalues(Hs);
+[subst([x=t,y=0,z=0],f_silla),
+ subst([x=0,y=0,z=t],f_silla)];
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: section start ]
+5. Extremos condicionados: multiplicadores de Lagrange en R^2
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+Se desea optimizar f(x,y) sobre la curva g(x,y)=0. En un punto regular (grad g distinto de cero), una condición necesaria de extremo condicionado es grad f=lam grad g.
+
+Introducimos L=f-lam*g y resolvemos L_x=0, L_y=0, g=0. Para clasificar un punto regular estacionario, estudiamos la forma cuadrática de la Hessiana de L respecto de x,y, restringida a los vectores tangentes v tales que grad g·v=0. Si la forma restringida es definida positiva (negativa), existe un mínimo (máximo) condicionado estricto. Si es degenerada, puede ser necesario un análisis adicional. Los puntos singulares de la restricción deben estudiarse aparte.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 6. Extremos de una función sobre la circunferencia
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Determina los extremos de f(x,y)=2x+y sujetos a x^2+y^2=1. Calcula los multiplicadores, los valores de f y clasifica los puntos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:2*x+y$
+g:x^2+y^2-1$
+L:f-lam*g$
+eqs:[diff(L,x)=0,diff(L,y)=0,g=0];
+sol:solve(eqs,[x,y,lam]);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+La restricción es regular porque su gradiente (2x,2y) nunca se anula sobre la circunferencia. Evaluamos los dos candidatos exactos y verificamos las ecuaciones. lhs y rhs extraen los dos miembros de una ecuación; su diferencia debe ser cero en cada solución.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+gradg:[diff(g,x),diff(g,y)];
+pmax:[x=2/sqrt(5),y=1/sqrt(5),lam=sqrt(5)/2]$
+pmin:[x=-2/sqrt(5),y=-1/sqrt(5),lam=-sqrt(5)/2]$
+for s in [pmax,pmin] do print(s,
+    map(lambda([eq],ratsimp(subst(s,lhs(eq)-rhs(eq)))),eqs),
+    "f(P):",ratsimp(subst(s,f)))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+El vector v=(-y,x) es tangente a la circunferencia. Comprueba que grad g·v=0. Obtén la Hessiana de L respecto de x,y y evalúa su forma cuadrática sobre v en los dos candidatos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+V:[-y,x]$
+expand(gradg[1]*V[1]+gradg[2]*V[2]);
+HL:hessian(L,[x,y]);
+q:forma_cuad(HL,V);
+ratsimp(subst(pmax,q));
+ratsimp(subst(pmin,q));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultado: el máximo absoluto es sqrt(5) en (2/sqrt(5),1/sqrt(5)), y el mínimo absoluto es -sqrt(5) en el punto opuesto. La forma restringida es negativa en el primero y positiva en el segundo. La circunferencia es compacta, f es continua y estos son los únicos candidatos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+6. Extremos condicionados en R^3: una restricción
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 7. Extremos y puntos de silla sobre una esfera
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Estudia f(x,y,z)=x^2+2y^2+3z^2 sobre x^2+y^2+z^2=1.
+El espacio tangente en cada punto de la esfera viene dado por x v_1+y v_2+z v_3=0. Tiene dimensión 2. La Hessiana de la función de Lagrange debe estudiarse en este plano, no en todo R^3.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x^2+2*y^2+3*z^2$
+g:x^2+y^2+z^2-1$
+L:f-lam*g$
+eqs:[diff(L,x)=0,diff(L,y)=0,diff(L,z)=0,g=0];
+sol:solve(eqs,[x,y,z,lam]);
+HL:hessian(L,[x,y,z]);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Las tres primeras ecuaciones son 2(1-lam)x=0, 2(2-lam)y=0, 2(3-lam)z=0. Como al menos una coordenada es no nula y los coeficientes 1,2,3 son distintos, solo puede haber una coordenada no nula. La esfera impone que sea +1 o -1. Así obtenemos los seis candidatos, aunque solve no los mostrase todos en alguna versión.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+candidatos:[[x=1,y=0,z=0,lam=1],
+            [x=-1,y=0,z=0,lam=1],
+            [x=0,y=1,z=0,lam=2],
+            [x=0,y=-1,z=0,lam=2],
+            [x=0,y=0,z=1,lam=3],
+            [x=0,y=0,z=-1,lam=3]]$
+for s in candidatos do print(s,
+    map(lambda([eq],ratsimp(subst(s,lhs(eq)-rhs(eq)))),eqs),
+    "f(P):",subst(s,f))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+En los puntos del eje x, los vectores tangentes son (0,a,b); en los del eje y, (a,0,b); en los del eje z, (a,b,0). Por simetría de la función y la restricción, los signos son iguales en los puntos opuestos. Evaluamos las formas cuadráticas restringidas correspondientes.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+Qx:expand(forma_cuad(subst(lam=1,HL),[0,a,b]));
+Qy:expand(forma_cuad(subst(lam=2,HL),[a,0,b]));
+Qz:expand(forma_cuad(subst(lam=3,HL),[a,b,0]));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Qx=2a^2+4b^2: mínimos estrictos en (+1,0,0) y (-1,0,0), f=1.
+Qy=-2a^2+2b^2: puntos de silla condicionados en (0,+1,0) y (0,-1,0), f=2.
+Qz=-4a^2-2b^2: máximos estrictos en (0,0,+1) y (0,0,-1), f=3.
+Los mínimos y máximos son además absolutos sobre la esfera. Comprueba también las cotas 1<=f<=3 utilizando x^2+y^2+z^2=1.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+7. Extremos condicionados en R^3: dos restricciones
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: subsection start ]
+Ejemplo 8. Extremos sobre la intersección de un plano y una esfera
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Estudia f=x+2y+3z sujeta a g1=x^2+y^2+z^2-1=0 y g2=x+y+z=0.
+
+Con dos restricciones de igualdad independientes, se introduce L=f-lam*g1-mu*g2. Los puntos candidatos satisfacen grad L=0 y las dos restricciones. La condición de regularidad exige que grad g1 y grad g2 sean linealmente independientes; en este ejemplo lo son sobre la intersección. El espacio tangente tiene dimensión 1 y es perpendicular a ambos gradientes.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x+2*y+3*z$
+g1:x^2+y^2+z^2-1$
+g2:x+y+z$
+L:f-lam*g1-mu*g2$
+eqs:[diff(L,x)=0,diff(L,y)=0,diff(L,z)=0,g1=0,g2=0];
+sol:solve(eqs,[x,y,z,lam,mu]);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Sumando las tres ecuaciones de estacionariedad y utilizando g2=0, se obtiene mu=2. Entonces 2 lam (x,y,z)=(-1,0,1). La esfera determina lam=+sqrt(2)/2 o lam=-sqrt(2)/2. Evaluamos las soluciones exactas.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+pmax:[x=-1/sqrt(2),y=0,z=1/sqrt(2),
+      lam=sqrt(2)/2,mu=2]$
+pmin:[x=1/sqrt(2),y=0,z=-1/sqrt(2),
+      lam=-sqrt(2)/2,mu=2]$
+for s in [pmax,pmin] do print(s,
+    map(lambda([eq],ratsimp(subst(s,lhs(eq)-rhs(eq)))),eqs),
+    "f(P):",ratsimp(subst(s,f)))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Un vector tangente a la intersección es V=(y-z,z-x,x-y), proporcional al producto vectorial de los dos gradientes. Es no nulo sobre la intersección: si V=0, x=y=z y el plano obliga a que los tres sean cero, lo que contradice la esfera. Comprueba que V es ortogonal a los gradientes y utiliza la Hessiana de L en esa dirección.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+V:[y-z,z-x,x-y]$
+expand(2*x*V[1]+2*y*V[2]+2*z*V[3]);
+expand(V[1]+V[2]+V[3]);
+HL:hessian(L,[x,y,z]);
+q:forma_cuad(HL,V);
+ratsimp(subst(pmax,q));
+ratsimp(subst(pmin,q));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultado: máximo absoluto sqrt(2) en (-1/sqrt(2),0,1/sqrt(2)) y mínimo absoluto -sqrt(2) en el punto opuesto. La forma restringida toma los valores -3 sqrt(2) y +3 sqrt(2), respectivamente. La intersección es compacta y regular; solo existen estos dos puntos candidatos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: section start ]
+8. Segunda resolución de los ejemplos: comandos propios de Maxima
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+En este apartado se repiten los ocho ejemplos resueltos, sin utilizar funciones auxiliares definidas por nosotros ni paquetes externos. Se utilizan exclusivamente comandos de Maxima y paquetes incluidos en su distribución estándar. Los ejercicios de trabajo individual se encuentran al final de la práctica, en el apartado 9, y se mantienen sin resolver.
+
+Comandos: taylor, taytorat, subst, expand, float, jacobian, hessian, solve, linsolve, algsys, rank, nullspace, args, addcol, transpose, eigenvalues y el producto matricial (.). Las expresiones de un sistema pueden escribirse sin «=0»: Maxima las interpreta como igualadas a cero.
+
+El paquete linearalgebra se distribuye con Maxima y proporciona jacobian, hessian y nullspace. El paquete eigen, también estándar, se carga automáticamente al utilizar eigenvalues. Se conserva la matriz 1 x 1 cuando se multiplican matrices, para poder tratar de manera uniforme las Hessianas restringidas.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+kill(all)$
+load("linearalgebra")$
+scalarmatrixp:false$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: subsection start ]
+8.1. Ejemplo 1. Taylor en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+taylor(f,[x,y],0,n) desarrolla respecto a las dos variables alrededor del origen hasta grado total n. taytorat elimina la representación especial de la serie; expand desarrolla el polinomio. El comando taylor se aplica directamente a f, sin calcular las derivadas una a una. Se calculan también los errores absolutos en Q=(1/10,1/5).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:exp(x)*cos(y)$
+T2:expand(taytorat(taylor(f,[x,y],0,2)));
+T3:expand(taytorat(taylor(f,[x,y],0,3)));
+Q:[x=1/10,y=1/5]$
+float(subst(Q,f));
+float(subst(Q,T2));
+float(subst(Q,T3));
+float(abs(subst(Q,f-T2)));
+float(abs(subst(Q,f-T3)));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultados: T2=1+x+(x^2-y^2)/2 y T3=T2+x^3/6-xy^2/2. Al utilizar la forma abreviada del comando taylor se truncan los términos por grado total; no debe confundirse con el truncamiento independiente de cada variable.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.2. Ejemplo 2. Taylor en tres variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+El punto de desarrollo es (1,-1,0). subst introduce los incrementos hx, hy, hz, trasladando el punto al origen. Se aplica taylor simultáneamente a las tres variables. Se verifica el resultado con una segunda expansión, en el parámetro t. Las dos diferencias deben ser cero.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:exp(x+y+z)+x*y+z^2$
+F:subst([x=1+hx,y=-1+hy,z=hz],f)$
+T2:expand(taytorat(taylor(F,[hx,hy,hz],0,2)));
+T3:expand(taytorat(taylor(F,[hx,hy,hz],0,3)));
+Ft:subst([hx=t*hx,hy=t*hy,hz=t*hz],F)$
+expand(T2-subst(t=1,taytorat(taylor(Ft,t,0,2))));
+expand(T3-subst(t=1,taytorat(taylor(Ft,t,0,3))));
+Q:[hx=1/10,hy=1/10,hz=1/20]$
+float(subst(Q,F));
+float(subst(Q,T2));
+float(subst(Q,T3));
+float(abs(subst(Q,F-T2)));
+float(abs(subst(Q,F-T3)));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Resultados: si s=hx+hy+hz, T2=2hy+hz+s^2/2+hx*hy+hz^2 y T3=T2+s^3/6.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.3. Ejemplo 3. Extremos relativos en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+jacobian([f],V) devuelve el gradiente en forma de matriz fila. G[1] extrae su primera fila como lista. solve determina los puntos críticos. hessian calcula las segundas derivadas. Para cada solución se muestran las coordenadas, el valor de f y los autovalores de la Hessiana. eigenvalues devuelve [lista de autovalores, lista de multiplicidades].
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:2*x^3+6*x*y^2-6*x$
+V:[x,y]$
+G:jacobian([f],V);
+S:solve(G[1],V);
+H:hessian(f,V);
+for p in S do print(p,"f(P)=",subst(p,f),
+    "H(P)=",subst(p,H),"Autovalores=",eigenvalues(subst(p,H)))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Los autovalores son (12,12) en (1,0): mínimo; (-12,-12) en (-1,0): máximo; (-12,12) en (0,1) y (0,-1): puntos de silla. Los valores de f son -4, 4 y 0, respectivamente. Los dos primeros extremos son relativos, no absolutos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.4. Ejemplo 4. Extremos degenerados
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Una Hessiana semidefinida singular no permite decidir por sí sola. Se utiliza taylor hasta grado cuatro, que reproduce exactamente estos polinomios. subst permite estudiar el signo sobre los ejes. No existe un criterio universal de clasificación basado únicamente en eigenvalues cuando aparecen autovalores nulos y los restantes tienen el mismo signo.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f1:x^4+y^2$
+f2:x^4-y^4$
+V:[x,y]$
+P:[x=0,y=0]$
+for f0 in [f1,f2] do print("Funcion:",f0,
+    "Gradiente:",subst(P,jacobian([f0],V)),
+    "Autovalores:",eigenvalues(subst(P,hessian(f0,V))),
+    "Taylor de grado 4:",taytorat(taylor(f0,V,0,4)),
+    "Ejes:",[subst(y=0,f0),subst(x=0,f0)])$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+f1 tiene un mínimo estricto en el origen, pues es suma de términos no negativos que solo se anulan conjuntamente allí. f2 tiene un punto de silla porque toma signos contrarios sobre los dos ejes.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.5. Ejemplo 5. Extremos relativos en tres variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Como las ecuaciones del gradiente son lineales, podemos utilizar linsolve, que devuelve una lista de ecuaciones para las coordenadas. Se calcula también el valor crítico. Los autovalores positivos prueban la definitud positiva de la Hessiana.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x^2+2*y^2+3*z^2+2*x*y-2*x-2*z$
+V:[x,y,z]$
+G:jacobian([f],V);
+P:linsolve(G[1],V);
+H:hessian(f,V);
+E:eigenvalues(subst(P,H));
+float(E);
+subst(P,f);
+f_silla:x^2+2*x*y+2*y^2-z^2$
+eigenvalues(hessian(f_silla,V));
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+P=(2,-1,1/3), f(P)=-7/3. Los autovalores de H son 3-sqrt(5), 3+sqrt(5) y 6: mínimo absoluto estricto. Para la función de contraste f_silla, los autovalores son 3-sqrt(5), 3+sqrt(5) y -2; el origen es un punto de silla.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.6. Ejemplo 6. Extremos condicionados en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Se construye la función de Lagrange y su gradiente respecto de las variables espaciales. append añade la restricción a las ecuaciones de estacionariedad. solve determina las coordenadas y el multiplicador.
+
+Para clasificar, J=jacobian(R,V) es la jacobiana de la lista R de restricciones. En un candidato regular, rank(Jp) es el número de restricciones. nullspace(Jp) devuelve span(v1,...,vk), donde los vectores son matrices columna; args extrae la lista de estos vectores. En este ejemplo hay un único vector, que constituye la matriz B. El producto transpose(B).HLp.B da la Hessiana restringida. No es necesario que B sea ortonormal: basta que sus columnas formen una base del espacio tangente.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:2*x+y$
+V:[x,y]$
+R:[x^2+y^2-1]$
+L:f-lam*R[1]$
+G:jacobian([L],V);
+S:solve(append(G[1],R),append(V,[lam]));
+J:jacobian(R,V);
+HL:hessian(L,V);
+for p in S do block([Jp,base,B,HR],
+    Jp:subst(p,J),
+    base:args(nullspace(Jp)),
+    B:base[1],
+    HR:transpose(B).subst(p,HL).B,
+    print(p,"f(P)=",radcan(subst(p,f)),"Rango=",rank(Jp),
+          "Base=",B,"J.B=",Jp.B,
+          "Hessiana restringida=",radcan(HR[1,1])))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Se obtiene rango 1 y J.B=0. La forma restringida tiene signo negativo en (2/sqrt(5),1/sqrt(5)) y positivo en el punto opuesto. Los valores extremos absolutos son sqrt(5) y -sqrt(5). El valor numérico del coeficiente restringido depende de la escala del vector base, pero su signo no depende de ella.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.7. Ejemplo 7. Extremos condicionados en tres variables, una restricción
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+En la esfera, el núcleo de la jacobiana es un plano. args(nullspace(Jp)) devuelve dos vectores columna. addcol concatena los dos vectores para construir la matriz B de tamaño 3 x 2. Se calculan los autovalores de la Hessiana restringida de orden dos. solve se utiliza primero; algsys es una alternativa estándar para sistemas polinómicos. Si solve no proporciona los seis candidatos esperados, se intenta algsys antes de la clasificación.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x^2+2*y^2+3*z^2$
+V:[x,y,z]$
+R:[x^2+y^2+z^2-1]$
+L:f-lam*R[1]$
+G:jacobian([L],V);
+ecs:append(G[1],R)$
+inc:append(V,[lam])$
+S:solve(ecs,inc);
+if length(S)#6 then S:algsys(ecs,inc)$
+S;
+J:jacobian(R,V);
+HL:hessian(L,V);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: input   start ] */
+for p in S do block([Jp,base,B,HR],
+    Jp:subst(p,J),
+    base:args(nullspace(Jp)),
+    B:addcol(base[1],base[2]),
+    HR:transpose(B).subst(p,HL).B,
+    print(p,"f(P)=",subst(p,f),"Rango=",rank(Jp),
+          "Base=",B,"J.B=",Jp.B,
+          "Hessiana restringida=",HR,
+          "Autovalores=",eigenvalues(HR)))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+Los candidatos son los seis puntos de intersección de los ejes coordenados con la esfera. En el eje x, los signos son (+,+) y f=1; en el eje y, (-,+) y f=2; en el eje z, (-,-) y f=3. Por tanto, mínimos absolutos, puntos de silla condicionados y máximos absolutos, respectivamente. La regularidad y la compacidad de la esfera, junto con la comprobación de todos los candidatos, justifican el carácter absoluto de los extremos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.8. Ejemplo 8. Extremos condicionados en tres variables, dos restricciones
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+La jacobiana de las restricciones tiene dos filas. En cada candidato regular su rango es dos y su núcleo tiene dimensión uno. La misma expresión matricial de la Hessiana restringida permite clasificar los puntos; solo hay que estudiar el signo del único coeficiente. Se utiliza radcan para simplificar expresiones con radicales.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+f:x+2*y+3*z$
+V:[x,y,z]$
+R:[x^2+y^2+z^2-1,x+y+z]$
+L:f-lam*R[1]-mu*R[2]$
+G:jacobian([L],V);
+S:solve(append(G[1],R),append(V,[lam,mu]));
+J:jacobian(R,V);
+HL:hessian(L,V);
+for p in S do block([Jp,base,B,HR],
+    Jp:subst(p,J),
+    base:args(nullspace(Jp)),
+    B:base[1],
+    HR:transpose(B).subst(p,HL).B,
+    print(p,"f(P)=",radcan(subst(p,f)),"Rango=",rank(Jp),
+          "Base=",B,"J.B=",Jp.B,
+          "Hessiana restringida=",radcan(HR[1,1])))$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+El máximo absoluto es sqrt(2), en (-1/sqrt(2),0,1/sqrt(2)); el mínimo absoluto es -sqrt(2), en el punto opuesto. El multiplicador mu vale 2 en ambos candidatos y lam vale, respectivamente, sqrt(2)/2 y -sqrt(2)/2. Los signos de la Hessiana restringida son negativo y positivo.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+8.9. Comprobación numérica opcional con paquetes estándar
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+lbfgs (minimización sin restricciones) y fmin_cobyla (minimización con restricciones) están incluidos en las distribuciones completas de Maxima. No se necesitan para resolver exactamente los ejemplos anteriores. Este apartado muestra cómo comprobar de forma aproximada los resultados de los ejemplos 5 a 8. Para maximizar f se minimiza -f. Los métodos son locales y dependen del punto inicial; sus resultados no demuestran que se hayan localizado todos los extremos ni su carácter global. Si la instalación no incluye los paquetes numéricos, puede omitirse este apartado.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+load("lbfgs")$
+f:x^2+2*y^2+3*z^2+2*x*y-2*x-2*z$
+/* Ejemplo 5: minimo proximo a (2,-1,1/3). */
+lbfgs(f,[x,y,z],[0.0,0.0,0.0],1.0e-8,[-1,0]);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: input   start ] */
+load("fmin_cobyla")$
+/* Ejemplo 6: minimo y maximo sobre la circunferencia. */
+f:2*x+y$
+g:x^2+y^2-1$
+fmin_cobyla(f,[x,y],[-0.8,-0.6],constraints=[g=0],rhoend=1.0e-8);
+fmin_cobyla(-f,[x,y],[0.8,0.6],constraints=[g=0],rhoend=1.0e-8);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: input   start ] */
+/* Ejemplo 7: minimo y maximo sobre la esfera. */
+f:x^2+2*y^2+3*z^2$
+g:x^2+y^2+z^2-1$
+fmin_cobyla(f,[x,y,z],[0.8,0.5,0.2],constraints=[g=0],rhoend=1.0e-8);
+fmin_cobyla(-f,[x,y,z],[0.2,0.5,0.8],constraints=[g=0],rhoend=1.0e-8);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: input   start ] */
+/* Ejemplo 8: minimo y maximo con dos restricciones. */
+f:x+2*y+3*z$
+g1:x^2+y^2+z^2-1$
+g2:x+y+z$
+fmin_cobyla(f,[x,y,z],[0.7,0.0,-0.7],constraints=[g1=0,g2=0],rhoend=1.0e-8);
+fmin_cobyla(-f,[x,y,z],[-0.7,0.0,0.7],constraints=[g1=0,g2=0],rhoend=1.0e-8);
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: comment start ]
+En las llamadas de maximización, el valor de la función objetivo devuelto por el algoritmo corresponde a -f: debe cambiarse de signo para recuperar el valor de f. Contrasta los puntos aproximados, las restricciones y los valores de la función con los resultados exactos. Consulta la documentación de la versión instalada de Maxima para interpretar los indicadores de convergencia.
+
+Referencias: manual oficial de Maxima, apartados «Series», «Matrices and Linear Algebra», «Package linearalgebra», «Package lbfgs» y «Package cobyla» (https://maxima.sourceforge.io/docs/manual/).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: input   start ] */
+scalarmatrixp:true$
+/* [wxMaxima: input   end   ] */
+
+/* [wxMaxima: section start ]
+9. Ejercicios propuestos. Trabajo individual
+   [wxMaxima: section end   ] */
+
+/* [wxMaxima: comment start ]
+Resuelve los ejercicios con wxMaxima, utilizando comandos de Maxima y los paquetes incluidos en su distribución estándar. No se requieren paquetes externos ni funciones auxiliares propias.
+
+En cada ejercicio, inserta las celdas de cálculo debajo del enunciado, ejecuta los comandos y explica los resultados. Trabaja con valores exactos siempre que sea posible. Para comenzar cada ejercicio de forma independiente, puedes ejecutar kill(all)$ y load("linearalgebra")$ cuando necesites operaciones matriciales.
+
+En los ejercicios de extremos no basta con obtener los candidatos: debes justificar su clasificación. Si la Hessiana es singular, el criterio de segundo orden puede no decidir. En los problemas condicionados comprueba la regularidad de las restricciones, estudia la Hessiana de Lagrange restringida al espacio tangente y justifica el carácter absoluto de los extremos cuando corresponda.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.1. Ejercicio 1. Taylor en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y)=exp(x+y)*sin(x-y), P=(0,0) y Q=(1/10,-1/20).
+a) Calcula el gradiente y la matriz Hessiana en P.
+b) Obtén el polinomio de Taylor de segundo orden a partir del gradiente y la Hessiana.
+c) Calcula los polinomios T2 y T3 mediante taylor y taytorat; comprueba el resultado de b).
+d) Aproxima f(Q) mediante ambos polinomios y calcula los errores absolutos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.2. Ejercicio 2. Taylor en tres variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y,z)=log(x+y+z)+x*z, P=(1,1,1) y Q=(11/10,9/10,21/20).
+a) Determina el dominio de f y comprueba que P pertenece a él.
+b) Calcula T2 mediante el gradiente y la Hessiana evaluados en P.
+c) Obtén T2 y T3 mediante taylor, utilizando los incrementos hx=x-1, hy=y-1, hz=z-1. Comprueba los resultados por medio del parámetro t, sustituyendo cada incremento por t veces dicho incremento.
+d) Aproxima f(Q) y compara los errores absolutos de T2 y T3.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.3. Ejercicio 3. Extremos relativos en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y)=x^4-2*x^2+y^2+2*x*y.
+a) Calcula el gradiente y determina todos los puntos críticos.
+b) Calcula la matriz Hessiana y evalúala en cada punto crítico.
+c) Estudia el determinante y los autovalores de las Hessianas; clasifica cada punto.
+d) Calcula los valores de f en los puntos críticos. Justifica si alguno de los extremos es absoluto.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.4. Ejercicio 4. Extremos degenerados
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Considera f1(x,y)=x^2+y^6 y f2(x,y)=x^2-y^6.
+a) Comprueba que el origen es un punto crítico de las dos funciones.
+b) Calcula la Hessiana de cada función en el origen y estudia sus autovalores y determinante.
+c) Explica por qué el criterio de segundo orden no permite decidir en estos casos.
+d) Clasifica el origen en cada caso mediante el estudio del signo de la función en un entorno del punto. Puedes utilizar las restricciones a los ejes coordenados.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.5. Ejercicio 5. Extremos relativos en tres variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y,z)=x^3-3*x+y^2+2*y*z+2*z^2.
+a) Calcula el gradiente y determina todos los puntos críticos reales.
+b) Calcula la Hessiana en cada punto y sus menores principales sucesivos.
+c) Aplica el criterio de Sylvester cuando proceda y contrasta la clasificación con eigenvalues.
+d) Calcula el valor de f en cada punto crítico e indica si los extremos hallados son relativos o absolutos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.6. Ejercicio 6. Extremos condicionados en dos variables
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Determina los extremos de f(x,y)=x*y sujetos a g(x,y)=x^2+y^2-4=0.
+a) Comprueba la regularidad de la restricción.
+b) Construye L=f-lam*g y resuelve las ecuaciones de Lagrange.
+c) Calcula la jacobiana de la restricción y una base de su núcleo en cada candidato.
+d) Calcula la Hessiana de L restringida al espacio tangente y clasifica los puntos.
+e) Determina los valores extremos absolutos y justifica su existencia.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.7. Ejercicio 7. Extremos condicionados en tres variables: función lineal
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Determina los extremos de f(x,y,z)=x+2*y+2*z sobre x^2+y^2+z^2=4.
+a) Construye la función de Lagrange y calcula todos los candidatos y sus multiplicadores.
+b) Verifica la regularidad y construye una matriz B cuyas columnas formen una base del espacio tangente en cada candidato.
+c) Calcula transpose(B).HLp.B, donde HLp es la Hessiana espacial de L evaluada en el candidato con su multiplicador, y estudia sus autovalores.
+d) Justifica la clasificación y determina los extremos absolutos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.8. Ejercicio 8. Extremos condicionados en tres variables: forma cuadrática
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Sea f(x,y,z)=2*x^2+2*y^2+4*z^2+2*x*y sobre la esfera x^2+y^2+z^2=1.
+a) Escribe f como una forma cuadrática y determina su matriz simétrica asociada.
+b) Formula las ecuaciones de Lagrange y obtén todos los candidatos reales.
+c) Calcula la Hessiana de L restringida al plano tangente de la esfera en cada candidato; clasifica los puntos mediante sus autovalores.
+d) Determina los valores extremos absolutos y compara los valores de los multiplicadores con los autovalores de la matriz simétrica del apartado a).
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: subsection start ]
+9.9. Ejercicio 9. Extremos condicionados en tres variables: dos restricciones
+   [wxMaxima: subsection end   ] */
+
+/* [wxMaxima: comment start ]
+Determina los extremos de f(x,y,z)=z sujetos a x^2+y^2+z^2=1 y x+y+z=0.
+a) Comprueba que las dos restricciones son independientes en todos los puntos de su intersección.
+b) Construye la función de Lagrange con dos multiplicadores y resuelve el sistema completo.
+c) Calcula una base del núcleo de la jacobiana de las restricciones en cada punto candidato.
+d) Estudia el signo de la Hessiana restringida al espacio tangente y clasifica los puntos.
+e) Calcula los valores máximo y mínimo absolutos y justifica que no faltan candidatos.
+   [wxMaxima: comment end   ] */
+
+/* [wxMaxima: comment start ]
+Entrega: un único archivo .wxmx, con el nombre del estudiante, los enunciados, las celdas ejecutadas, las salidas y la interpretación matemática de los resultados. Guarda el archivo después de ejecutar las celdas. No se proporcionan las soluciones de este apartado.
+   [wxMaxima: comment end   ] */
+
+/* Maxima cannot load/batch files which end with a comment. */
+"Fin de la práctica"$
